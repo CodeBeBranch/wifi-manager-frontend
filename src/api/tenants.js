@@ -7,6 +7,7 @@ export const getCurrentTenantContext = () => http.get('/tenants/current')
 export const switchTenantContext = (tenantId) => http.post('/auth/tenant-context/switch', {
   tenantId: String(tenantId)
 })
+export const returnPersonalContext = () => http.post('/auth/personal-context')
 export const returnPlatformContext = () => http.post('/auth/platform-context')
 export const enterPlatformTenantContext = (tenantId, reason) => (
   http.post(`/auth/platform-context/tenants/${path(tenantId)}`, { reason })

@@ -99,8 +99,10 @@ onMounted(load)
     <section v-else class="connections-grid">
       <article class="glass-panel connection-panel">
         <header><div><p class="page-kicker">联网记录</p><h3>当前连接</h3></div><strong>{{ sessions.length }}</strong></header>
-        <div v-if="sessions.length" class="connection-table-wrap"><table><thead><tr><th>连接编号</th><th>MAC</th><th>设备</th><th>状态</th><th>到期时间</th><th>操作</th></tr></thead><tbody><tr v-for="row in sessions" :key="row.sessionId"><td>{{ row.sessionId }}</td><td>{{ row.mac || '-' }}</td><td>{{ row.deviceCode || row.nodeId || '-' }}</td><td>{{ row.statusName || row.status || '-' }}</td><td>{{ formatTime(row.expireTime) }}</td><td><button class="icon-button" type="button" title="断开连接" aria-label="断开连接" :disabled="busySessionId !== null" @click="logout(row)"><LogOut :size="16" /></button></td></tr></tbody></table></div>
-        <StateBlock v-else title="暂无连接" text="完成网络接入后，连接会显示在这里" />
+        <div v-if="sessions.length" class="connection-table-wrap"><table><thead><tr><th>连接编号</th><th>MAC</th><th>设备</th><th>状态</th><th>到期时间</th><th>操作</th></tr></thead><tbody><tr v-for="row in sessions" :key="row.sessionId"><td>{{ row.sessionId }}</td><td>{{ row.mac || '-' }}</td><td>{{ row.deviceCode || row.nodeId || '-' }}</td><td>{{ row.statusName || row.status || '-' }}</td><td>{{ formatTime(row.expireTime) }}</td><td>
+            <RouterLink v-if="Number(row.status) === 1" class="locate-session" :to="{ name: 'console-location', query: { session: row.sessionId } }">GPS 定位</RouterLink>
+            <button class="icon-button" type="button" title="断开连接" aria-label="断开连接" :disabled="busySessionId !== null" @click="logout(row)"><LogOut :size="16" /></button></td></tr></tbody></table></div>
+        <StateBlock v-else title="暂无连接" />
       </article>
 
       <article class="glass-panel connection-panel">
@@ -126,7 +128,8 @@ onMounted(load)
 .connection-panel h3 { margin: 0; font-size: 17px; }
 .connection-panel > header > strong { color: var(--wm-text); font-size: 20px; }
 .connection-table-wrap { overflow-x: auto; scrollbar-gutter: stable; }
-.connection-table-wrap table { min-width: 620px; }
+.connection-table-wrap table { min-width: 680px; }
+.connection-table-wrap .locate-session { margin-right: 12px; color: var(--wm-primary); white-space: nowrap; }
 .connection-table-wrap th, .connection-table-wrap td { padding: 10px 12px; }
 @media (max-width: 900px) { .connections-grid { grid-template-columns: 1fr; } .connection-panel--wide { grid-column: auto; } }
 </style>

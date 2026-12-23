@@ -117,7 +117,8 @@ function withCrossTabLock(task) {
 }
 
 function refreshErrorCode(error) {
-  return String(error?.response?.data?.data || '')
+  const body = error?.response?.data
+  return String(body?.errorKey || body?.data || '')
 }
 
 function refreshHttpStatus(error) {
@@ -172,7 +173,9 @@ async function performRefresh(failedToken) {
       throw new RefreshStepUpRequiredError(error.response)
     }
 
-    if (refreshHttpStatus(error) === 401) {
+    // An anonymous visit has no session to clear. Keep intentional login-page notices.
+    const anonymousVisit = !failedToken && !getToken() && refreshErrorCode(error) === 'REFRESH_TOKEN_MISSING'
+    if (refreshHttpStatus(error) === 401 && !anonymousVisit) {
       clearRefreshStepUpRequired()
       clearSession(toUserFacingMessage(
         error?.response?.data?.message || '登录状态已过期，请重新登录'

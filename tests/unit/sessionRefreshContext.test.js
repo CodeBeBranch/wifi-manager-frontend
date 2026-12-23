@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   completeRefreshStepUp,
   ensureAccessSession,
-  isRefreshStepUpRequired
+  isRefreshStepUpRequired,
+  restoreAccessSession
 } from '@/utils/sessionRefresh'
 import {
   getStoredTenantContext,
@@ -37,6 +38,38 @@ function authFor(tenantCode, tokenId) {
     context
   }
 }
+
+describe('session restoration', () => {
+  function missingCookie() {
+    transportMocks.requestSessionRefresh.mockRejectedValueOnce({
+      response: { status: 401, data: { errorKey: 'REFRESH_TOKEN_MISSING', message: 'missing session' } }
+    })
+  }
+
+  it('does not display an error or broadcast logout on an anonymous visit', async () => {
+    missingCookie()
+    await expect(restoreAccessSession()).resolves.toBe('anonymous')
+    expect(sessionStorage.getItem('authMessage')).toBeNull()
+    expect(localStorage.getItem('authEvent')).toBeNull()
+  })
+
+  it('preserves intentional feedback when returning to login without a session', async () => {
+    sessionStorage.setItem('authMessage', 'password changed')
+    sessionStorage.setItem('authMessageType', 'success')
+    missingCookie()
+    await restoreAccessSession()
+    expect(sessionStorage.getItem('authMessage')).toBe('password changed')
+    expect(sessionStorage.getItem('authMessageType')).toBe('success')
+  })
+
+  it('still clears an expired session and tells the user to log in again', async () => {
+    setSession({ token: createUnsignedTestToken({ sub: '71', exp: 1 }) })
+    missingCookie()
+    await expect(restoreAccessSession()).resolves.toBe('anonymous')
+    expect(getToken()).toBe('')
+    expect(sessionStorage.getItem('authMessage')).toBe('missing session')
+  })
+})
 
 describe('session refresh context epoch', () => {
   it('cancels a late refresh without replacing the newer context and releases currentRefresh', async () => {

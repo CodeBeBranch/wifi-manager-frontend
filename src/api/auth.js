@@ -1,4 +1,5 @@
 import http from './http'
+import { revokeActivePortalSession } from '@/utils/portalSession'
 import { normalizeOAuthProvider } from '@/config/oauth'
 import {
   completeRefreshStepUp,
@@ -39,7 +40,9 @@ export function getOAuthProviders() {
   return http.get('/auth/oauth/providers')
 }
 
-export function logout() {
+export async function logout() {
+  // 结束联网认证需要当前账号的凭证，必须先于账号退出。
+  await revokeActivePortalSession()
   return logoutSession()
 }
 

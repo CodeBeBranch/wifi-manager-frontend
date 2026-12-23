@@ -1,11 +1,13 @@
 <script setup>
 import { onBeforeUnmount, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { authDestination } from '@/utils/navigation'
 import StarrySky from '@/components/StarrySky.vue'
 import { register, sendVerifyCode } from '@/api/auth'
 import { getApiErrorMessage } from '@/utils/apiError'
 
 const router = useRouter()
+const route = useRoute()
 const form = reactive({
   username: '',
   password: '',
@@ -160,7 +162,7 @@ async function handleRegister() {
     if (data.code === 200) {
       showSuccess(data.message || '注册成功')
       localStorage.setItem('lastAccount', form.username.trim())
-      setTimeout(() => router.push('/login'), 800)
+      setTimeout(() => router.replace(authDestination('login', route.query.redirect)), 800)
     } else {
       showError(data.message || '注册失败')
     }
@@ -256,9 +258,9 @@ onBeforeUnmount(() => {
 
     <main class="auth-layout">
       <section class="auth-intro">
-        <p class="eyebrow">Wifi Manager</p>
-        <h1>创建接入账号</h1>
-        <p>普通账号默认进入个人中心，管理员账号由后台分配。</p>
+        <RouterLink class="eyebrow" to="/">← 多服务订购平台</RouterLink>
+        <h1>创建个人账号</h1>
+        <p>注册后即可使用个人空间，无需加入组织。</p>
       </section>
 
       <section class="auth-panel auth-panel--login">
@@ -378,7 +380,7 @@ onBeforeUnmount(() => {
         </form>
 
         <p v-if="message" :class="['alert', messageType]">{{ message }}</p>
-        <p class="auth-switch">已有账号？<router-link class="auth-footer-link" to="/login">返回登录</router-link></p>
+        <p class="auth-switch">已有账号？<router-link class="auth-footer-link" :to="authDestination('login', route.query.redirect)">返回登录</router-link></p>
       </section>
     </main>
   </div>

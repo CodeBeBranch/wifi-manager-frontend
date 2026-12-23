@@ -17,6 +17,27 @@ function setWorkspaceSession({ role, contextType, tenantCode = '' }) {
 }
 
 describe('workspace route guards', () => {
+  it('keeps personal accounts out of management and tenant-only pages', async () => {
+    setWorkspaceSession({ role: 2, contextType: 'PERSONAL' })
+    for (const path of ['/app/platform/tenants', '/app/t/tenant-a/overview', '/app/orders', '/console/connections']) {
+      await router.push(path)
+      expect(router.currentRoute.value.path).toBe('/app/account/profile')
+    }
+    for (const path of ['/console', '/console/location', '/market/orders', '/market/services', '/market/payments']) {
+      await router.push(path)
+      expect(router.currentRoute.value.path).toBe(path)
+      expect(router.currentRoute.value.meta.requiresAuth).toBe(true)
+    }
+  })
+
+  it('allows members to navigate from connections to GPS in the current tenant', async () => {
+    setWorkspaceSession({ role: 2, contextType: 'TENANT', tenantCode: 'tenant-a' })
+    await router.push('/console/connections')
+    expect(router.currentRoute.value.path).toBe('/console/connections')
+    await router.push({ name: 'console-location', query: { session: '42' } })
+    expect(router.currentRoute.value.fullPath).toBe('/console/location?session=42')
+  })
+
   it('migrates a legacy tenant URL to the active tenant workspace', async () => {
     setWorkspaceSession({
       role: 1,

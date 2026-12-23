@@ -1,300 +1,153 @@
-<script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import {
-  ChevronRight,
-  CreditCard,
-  KeyRound,
-  MapPin,
-  ReceiptText,
-  RefreshCcw,
-  ShoppingBag
-} from 'lucide-vue-next'
-import { RouterLink } from 'vue-router'
-import StateBlock from '@/components/StateBlock.vue'
+﻿<script setup>
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { Camera, PencilLine, RefreshCw } from 'lucide-vue-next'
 import { getMyProfile, updateMyProfile, uploadMyAvatar } from '@/api/account'
-import {
-  getMyEntitlement,
-  getMyUsageLogs,
-  getOrders,
-  getRefunds
-} from '@/api/entitlements'
 import { resolveAvatarUrl, validateAvatarFile } from '@/utils/avatar'
-import {
-  getStoredTenantContext,
-  getStoredUsername,
-  parseTokenPayload,
-  syncSessionUser
-} from '@/utils/session'
+import { getContextRequestSnapshot, isContextEpochCurrent, parseTokenPayload } from '@/utils/session'
 import { getApiErrorMessage } from '@/utils/apiError'
-import { isTenantWorkspaceContext } from '@/utils/tenant'
-import { resolveOrderStatus, resolveRefundStatus } from '@/config/operationStatus'
-import {
-  entitlementModeLabel,
-  entitlementStatusLabel,
-  formatDateTime,
-  formatDuration,
-  formatMoney
-} from '@/utils/billing'
-import './operations/operations.css'
-import './billing.css'
 
-const profile = reactive({
-  userId: '',
-  username: getStoredUsername(),
-  nickname: '',
-  email: '',
-  phone: '',
-  avatar: ''
-})
-const account = reactive({
-  entitlement: null,
-  orders: [],
-  usage: [],
-  refunds: [],
-  orderTotal: 0,
-  refundTotal: 0
-})
-const loading = ref(false)
-const saving = ref(false)
-const uploading = ref(false)
-const profileBusy = computed(() => saving.value || uploading.value)
+const emit = defineEmits(['profile-loaded'])
+const userId = parseTokenPayload()?.sub
+const profile = ref(null)
+const nickname = ref('')
+const editing = ref(false)
+const nicknameInput = ref(null)
+const fileInput = ref(null)
+const pending = ref('')
+const error = ref('')
 const message = ref('')
-const messageType = ref('success')
-const loadError = ref('')
-const userId = computed(() => parseTokenPayload()?.sub || '')
-const tenantFeaturesAvailable = isTenantWorkspaceContext(getStoredTenantContext())
+const initials = computed(() => Array.from(profile.value?.nickname || profile.value?.username || 'U')[0].toUpperCase())
 
-function unwrap(response, fallback) {
-  if (response.data?.code !== 200) throw new Error(response.data?.message || fallback)
-  return response.data.data
-}
-
-function readableError(cause, fallback) {
-  return cause instanceof Error && !cause.response
-    ? (cause.message || fallback)
-    : getApiErrorMessage(cause, fallback)
-}
-
-function initials() {
-  return (profile.nickname || profile.username || 'U').slice(0, 1).toUpperCase()
-}
-
-function avatarSrc(value) {
-  return resolveAvatarUrl(value)
-}
-
-async function loadData() {
-  if (!userId.value || loading.value || profileBusy.value) return
-  loading.value = true
-  loadError.value = ''
-
-  const requests = [getMyProfile(userId.value)]
-  if (tenantFeaturesAvailable) {
-    requests.push(
-      getMyEntitlement(),
-      getOrders({ current: 1, size: 4 }),
-      getMyUsageLogs({ current: 1, size: 4 }),
-      getRefunds({ current: 1, size: 4 })
-    )
-  }
-  const results = await Promise.allSettled(requests)
-  const errors = []
-
-  try {
-    const data = results[0].status === 'fulfilled'
-      ? unwrap(results[0].value, '个人资料加载失败')
-      : (() => { throw results[0].reason })()
-    if (data) {
-      Object.assign(profile, data)
-      syncSessionUser(data)
-    }
-  } catch (cause) {
-    errors.push(readableError(cause, '个人资料加载失败'))
-  }
-
-  if (!tenantFeaturesAvailable) {
-    loadError.value = Array.from(new Set(errors)).join('；')
-    loading.value = false
+async function request(action, fallback, run, onSuccess) {
+  if (pending.value) return
+  error.value = ''
+  message.value = ''
+  if (!userId || String(parseTokenPayload()?.sub) !== String(userId)) {
+    error.value = '登录状态已变更，请刷新页面'
     return
   }
-
+  pending.value = action
+  const { epoch } = getContextRequestSnapshot()
   try {
-    account.entitlement = results[1].status === 'fulfilled'
-      ? unwrap(results[1].value, '上网服务加载失败')
-      : (() => { throw results[1].reason })()
+    const { data } = await run()
+    if (!isContextEpochCurrent(epoch)) return
+    if (data?.code !== 200 || !data.data) throw new Error(data?.message || fallback)
+    onSuccess(data.data)
+    emit('profile-loaded', profile.value)
   } catch (cause) {
-    errors.push(readableError(cause, '上网服务加载失败'))
-  }
-
-  const pageTargets = [
-    { result: results[2], key: 'orders', totalKey: 'orderTotal', fallback: '订单加载失败' },
-    { result: results[3], key: 'usage', fallback: '使用记录加载失败' },
-    { result: results[4], key: 'refunds', totalKey: 'refundTotal', fallback: '退款加载失败' }
-  ]
-
-  pageTargets.forEach(({ result, key, totalKey, fallback }) => {
-    try {
-      const data = result.status === 'fulfilled'
-        ? (unwrap(result.value, fallback) || {})
-        : (() => { throw result.reason })()
-      account[key] = Array.isArray(data.records) ? data.records : []
-      if (totalKey) account[totalKey] = Number(data.total) || 0
-    } catch (cause) {
-      errors.push(readableError(cause, fallback))
+    if (isContextEpochCurrent(epoch)) {
+      error.value = cause instanceof Error && !cause.response ? cause.message : getApiErrorMessage(cause, fallback)
     }
+  } finally {
+    pending.value = ''
+  }
+}
+
+function loadData() {
+  return request('load', '个人资料加载失败', () => getMyProfile(userId), data => {
+    profile.value = data
   })
-
-  loadError.value = Array.from(new Set(errors)).join('；')
-  loading.value = false
 }
 
-async function saveProfile() {
-  if (profileBusy.value || !userId.value) return
-  const nickname = String(profile.nickname ?? '').trim()
+async function editNickname() {
+  nickname.value = profile.value.nickname || ''
+  editing.value = true
+  error.value = message.value = ''
+  await nextTick()
+  nicknameInput.value?.focus()
+}
 
-  if (!nickname || nickname.length > 64) {
-    message.value = !nickname ? '昵称不能为空' : '昵称不能超过 64 个字符'
-    messageType.value = 'error'
+function cancelEdit() {
+  if (pending.value) return
+  editing.value = false
+  error.value = ''
+}
+
+function saveProfile() {
+  const value = nickname.value.trim()
+  if (!value || value.length > 64) {
+    error.value = !value ? '昵称不能为空' : '昵称不能超过 64 个字符'
     return
   }
-
-  saving.value = true
-  message.value = ''
-
-  try {
-    const data = unwrap(await updateMyProfile(userId.value, { nickname }), '昵称保存失败')
-    Object.assign(profile, data)
-    syncSessionUser(data)
-    message.value = '昵称保存成功'
-    messageType.value = 'success'
-  } catch (error) {
-    message.value = readableError(error, '昵称保存失败')
-    messageType.value = 'error'
-  } finally {
-    saving.value = false
-  }
+  return request('save', '昵称保存失败', () => updateMyProfile(userId, { nickname: value }), data => {
+    Object.assign(profile.value, data)
+    editing.value = false
+    message.value = '昵称已保存'
+  })
 }
 
-async function chooseAvatar(event) {
+function chooseAvatar(event) {
   const file = event.target.files?.[0]
-  if (!file || profileBusy.value || !userId.value) {
-    event.target.value = ''
-    return
-  }
-
-  uploading.value = true
-  message.value = ''
-
-  try {
+  event.target.value = ''
+  if (!file) return
+  return request('avatar', '头像上传失败', () => {
     validateAvatarFile(file)
-    const data = unwrap(await uploadMyAvatar(userId.value, file), '头像上传失败')
-    if (!data?.url) throw new Error('头像上传结果缺少访问地址')
-    profile.avatar = data.url
-    syncSessionUser({ avatar: profile.avatar })
-    message.value = '头像上传成功'
-    messageType.value = 'success'
-  } catch (error) {
-    message.value = readableError(error, '头像上传失败')
-    messageType.value = 'error'
-  } finally {
-    uploading.value = false
-    event.target.value = ''
-  }
+    return uploadMyAvatar(userId, file)
+  }, data => {
+    if (!data.url) throw new Error('头像上传结果缺少访问地址')
+    profile.value.avatar = data.url
+    message.value = '头像已更新'
+  })
 }
 
 onMounted(loadData)
 </script>
 
 <template>
-  <section class="workspace-view profile-workspace billing-page">
-    <header class="dashboard-header">
-      <div>
-        <p class="page-kicker">个人中心</p>
-        <h2>{{ profile.nickname || profile.username || '账户总览' }}</h2>
-      </div>
-      <button class="secondary-button" type="button" :disabled="loading || profileBusy" @click="loadData">
-        <RefreshCcw :size="16" />{{ loading ? '刷新中...' : '刷新账户' }}
-      </button>
-    </header>
-
-    <p v-if="loadError" class="alert error">{{ loadError }}</p>
-    <p v-if="message" :class="['alert', messageType]">{{ message }}</p>
-
-    <section v-if="tenantFeaturesAvailable" class="billing-summary" aria-label="账户上网服务摘要">
-      <article class="billing-metric"><span>剩余网络时长</span><strong>{{ formatDuration(account.entitlement?.remainingSeconds) }}</strong></article>
-      <article class="billing-metric"><span>服务类型</span><strong>{{ entitlementModeLabel(account.entitlement?.mode) }}</strong></article>
-      <article class="billing-metric"><span>服务状态</span><strong>{{ account.entitlement ? entitlementStatusLabel(account.entitlement.status) : '-' }}</strong></article>
-      <article class="billing-metric"><span>订阅到期</span><strong>{{ formatDateTime(account.entitlement?.subscriptionEndTime) }}</strong></article>
-    </section>
-
-    <section class="profile-account-layout">
-      <form class="profile-panel glass-panel" @submit.prevent="saveProfile">
-        <div class="avatar-editor">
-          <div class="avatar-preview">
-            <img v-if="profile.avatar" :src="avatarSrc(profile.avatar)" alt="当前头像" />
-            <span v-else>{{ initials() }}</span>
+  <div class="account-stack">
+    <p v-if="error" class="alert error" role="alert">{{ error }}</p>
+    <p v-else-if="message" class="alert success" role="status">{{ message }}</p>
+    <section class="account-block">
+      <header class="account-section-head">
+        <h2>基本信息</h2>
+        <button class="account-btn text" :disabled="!!pending || editing" @click="loadData">
+          <RefreshCw :size="15" />{{ pending === 'load' ? '刷新中…' : '刷新' }}
+        </button>
+      </header>
+      <template v-if="profile">
+        <div class="account-row picture-row">
+          <span>头像</span>
+          <div class="portrait">
+            <img v-if="profile.avatar" :src="resolveAvatarUrl(profile.avatar)" alt="当前头像" />
+            <span v-else>{{ initials }}</span>
           </div>
-          <div>
-            <strong>{{ profile.nickname || profile.username }}</strong>
-            <p>{{ profile.username }}</p>
+          <input ref="fileInput" hidden type="file" aria-label="上传头像" accept="image/jpeg,image/png,image/gif,image/webp" :disabled="!!pending || editing" @change="chooseAvatar" />
+          <button class="account-btn" :disabled="!!pending || editing" @click="fileInput.click()">
+            <Camera :size="16" />{{ pending === 'avatar' ? '上传中…' : '更换头像' }}
+          </button>
+        </div>
+        <div class="account-row"><span>用户名</span><strong>{{ profile.username }}</strong></div>
+        <form v-if="editing" class="account-row nickname-editor" @submit.prevent="saveProfile" @keydown.esc="cancelEdit">
+          <label for="nickname">昵称</label>
+          <input id="nickname" ref="nicknameInput" v-model="nickname" maxlength="64" autocomplete="nickname" :disabled="!!pending" />
+          <div class="edit-actions">
+            <button type="submit" class="account-btn primary" :disabled="!!pending">{{ pending ? '保存中…' : '保存' }}</button>
+            <button type="button" class="account-btn" :disabled="!!pending" @click="cancelEdit">取消</button>
           </div>
+        </form>
+        <div v-else class="account-row">
+          <span>昵称</span><strong>{{ profile.nickname || '未设置' }}</strong>
+          <button class="account-btn text" :disabled="!!pending" @click="editNickname"><PencilLine :size="15" />修改昵称</button>
         </div>
-
-        <label><span>昵称</span><input v-model="profile.nickname" maxlength="64" :disabled="profileBusy" /></label>
-        <label><span>上传头像</span><input type="file" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp" :disabled="profileBusy" @change="chooseAvatar" /></label>
-
-        <div class="profile-binding-list">
-          <div class="profile-binding-row"><span>用户名</span><strong>{{ profile.username || '-' }}</strong></div>
-          <div class="profile-binding-row"><span>邮箱绑定</span><strong>{{ profile.email || '未绑定' }}</strong></div>
-          <div class="profile-binding-row"><span>手机绑定</span><strong>{{ profile.phone || '未绑定' }}</strong></div>
-        </div>
-
-        <button type="submit" :disabled="profileBusy">{{ saving ? '保存中...' : uploading ? '头像上传中...' : '保存昵称' }}</button>
-      </form>
-
-      <article class="glass-panel billing-panel">
-        <header class="billing-section-heading"><div><p class="page-kicker">账户服务</p><h3>常用操作</h3></div></header>
-        <nav class="billing-link-list" aria-label="账户服务">
-          <RouterLink v-if="tenantFeaturesAvailable" class="billing-link" to="/app/purchase"><span><ShoppingBag :size="18" /><span>购买上网时长<small>选择固定时长、按月服务或自定义金额</small></span></span><ChevronRight :size="18" /></RouterLink>
-          <RouterLink v-if="tenantFeaturesAvailable" class="billing-link" to="/app/entitlements"><span><ReceiptText :size="18" /><span>上网服务与使用记录<small>查看购买记录和每次时长变化</small></span></span><ChevronRight :size="18" /></RouterLink>
-          <RouterLink v-if="tenantFeaturesAvailable" class="billing-link" to="/app/orders"><span><CreditCard :size="18" /><span>订单记录<small>{{ account.orderTotal }} 笔订单</small></span></span><ChevronRight :size="18" /></RouterLink>
-          <RouterLink v-if="tenantFeaturesAvailable" class="billing-link" to="/app/refunds"><span><RefreshCcw :size="18" /><span>退款记录<small>{{ account.refundTotal }} 笔退款</small></span></span><ChevronRight :size="18" /></RouterLink>
-          <RouterLink class="billing-link" to="/app/account/security"><span><KeyRound :size="18" /><span>账户安全<small>管理密码、社交身份和删除申请</small></span></span><ChevronRight :size="18" /></RouterLink>
-          <RouterLink v-if="tenantFeaturesAvailable" class="billing-link" to="/app/account/location"><span><MapPin :size="18" /><span>我的定位<small>查看个人定位授权和历史</small></span></span><ChevronRight :size="18" /></RouterLink>
-        </nav>
-      </article>
+      </template>
     </section>
-
-    <section v-if="tenantFeaturesAvailable" class="billing-records" aria-label="账户近期记录">
-      <article class="glass-panel billing-panel">
-        <header class="billing-section-heading"><div><h3>近期订单</h3><p>最近 {{ account.orders.length }} 条</p></div><RouterLink to="/app/orders">全部订单</RouterLink></header>
-        <ul v-if="account.orders.length" class="billing-record-list">
-          <li v-for="row in account.orders" :key="row.orderNo" class="billing-record-row">
-            <strong>{{ row.orderType === 'REWARD' ? '超级管理员奖励' : row.productCode }}</strong><span>{{ formatMoney(row.amountCents) }} · {{ resolveOrderStatus(row.status).label }}</span><small>{{ formatDateTime(row.createTime) }}</small>
-          </li>
-        </ul>
-        <StateBlock v-else title="暂无订单" />
-      </article>
-
-      <article class="glass-panel billing-panel">
-        <header class="billing-section-heading"><div><h3>近期使用</h3><p>时长变化记录</p></div><RouterLink to="/app/entitlements">全部记录</RouterLink></header>
-        <ul v-if="account.usage.length" class="billing-record-list">
-          <li v-for="row in account.usage" :key="row.id" class="billing-record-row">
-            <strong>{{ row.reason || '上网时长变化' }}</strong><span>{{ row.changeSeconds > 0 ? '+' : '' }}{{ formatDuration(row.changeSeconds) }}</span><small>{{ formatDateTime(row.createTime) }}</small>
-          </li>
-        </ul>
-        <StateBlock v-else title="暂无使用记录" />
-      </article>
-
-      <article class="glass-panel billing-panel">
-        <header class="billing-section-heading"><div><h3>近期退款</h3><p>申请和处理状态</p></div><RouterLink to="/app/refunds">全部退款</RouterLink></header>
-        <ul v-if="account.refunds.length" class="billing-record-list">
-          <li v-for="row in account.refunds" :key="row.refundNo" class="billing-record-row">
-            <strong>{{ row.refundNo }}</strong><span>{{ formatMoney(row.requestedAmountCents) }} · {{ resolveRefundStatus(row.status).label }}</span><small>{{ formatDateTime(row.createTime) }}</small>
-          </li>
-        </ul>
-        <StateBlock v-else title="暂无退款记录" />
-      </article>
+    <section v-if="profile" class="account-block">
+      <header class="account-section-head"><h2>联系方式</h2></header>
+      <div class="account-row"><span>绑定邮箱</span><strong>{{ profile.email || '未绑定' }}</strong></div>
+      <div class="account-row"><span>绑定手机</span><strong>{{ profile.phone || '未绑定' }}</strong></div>
     </section>
-  </section>
+  </div>
 </template>
+
+<style scoped>
+.picture-row { padding-block: 22px; }
+.portrait { display: flex; }
+.portrait > * { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: #e6f0ff; color: var(--blue); font-size: 26px; font-weight: 600; }
+.nickname-editor input { max-width: 420px; margin-right: auto; }
+.edit-actions { display: flex; gap: 8px; }
+@media(max-width: 640px) {
+  .nickname-editor { flex-wrap: wrap; }
+  .edit-actions { width: 100%; justify-content: flex-end; }
+  .portrait > * { width: 52px; height: 52px; font-size: 21px; }
+}
+</style>

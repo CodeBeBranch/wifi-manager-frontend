@@ -1,18 +1,18 @@
 import { Activity, Ban, Bell, Building2, CreditCard, FileClock, Gauge, KeyRound, Layers3, MapPin, Radio, ReceiptText, RefreshCcw, Router, ScrollText, ShieldCheck, ShoppingBag, UserRound } from 'lucide-vue-next'
 import {ROLE_ADMIN, ROLE_SUPER_ADMIN, canAccessRoles} from '@/utils/access'
-import { isTenantWorkspaceContext, withTenantWorkspace } from '@/utils/tenant'
+import { isPersonalContext, isTenantWorkspaceContext, withTenantWorkspace } from '@/utils/tenant'
 
 const ADMIN_ROLES = [ROLE_SUPER_ADMIN, ROLE_ADMIN]
 const SUPER_ADMIN_ROLES = [ROLE_SUPER_ADMIN]
 
 // 导航只登记当前已有业务，尚未完成的页面不创建假入口。
 export const ACCOUNT_NAV_ITEMS = Object.freeze([
-    { to: '/app/account/profile', label: '账户总览', icon: UserRound },
+    { to: '/app/account/profile', label: '我的资料', icon: UserRound },
     { to: '/app/purchase', label: '购买上网时长', icon: ShoppingBag, tenantBound: true },
     { to: '/app/entitlements', label: '上网服务', icon: ReceiptText, tenantBound: true },
     { to: '/app/orders', label: '订单记录', icon: CreditCard, tenantBound: true },
     { to: '/app/refunds', label: '退款记录', icon: RefreshCcw, tenantBound: true },
-    { to: '/app/account/security', label: '账户安全', icon: KeyRound },
+    { to: '/app/account/security', label: '账号安全', icon: KeyRound },
     { to: '/app/account/connections', label: '我的连接', icon: Activity, tenantBound: true },
     { to: '/app/account/location', label: '我的定位', icon: MapPin, tenantBound: true }
 ])
@@ -79,6 +79,9 @@ export const NAVIGATION_GROUPS = [
 
 // 普通用户不会得到空的管理分组，管理员也只看到合法入口。
 export function getNavigationGroups(role, context) {
+    if (isPersonalContext(context)) {
+        return [{ key: 'personal', label: '我的账户', items: getAccountNavigationItems(context) }]
+    }
     return NAVIGATION_GROUPS
         .filter((group) => group.key !== 'platform' || context?.contextType === 'PLATFORM')
         .map((group) => ({

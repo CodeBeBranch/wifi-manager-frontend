@@ -175,11 +175,61 @@ const tenantWorkspaceChildren = [
 const routes = [
   {
     path: '/',
-    redirect: () => (
-      getToken()
-        ? getHomePath(getStoredRole(), getStoredTenantContext())
-        : hasPendingAccount() ? '/account-restricted' : '/login'
-    )
+    component: () => import('@/layouts/MarketLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'service-home',
+        component: () => import('@/views/marketplace/ServiceHomeView.vue')
+      },
+      {
+        path: 'products',
+        name: 'platform-products',
+        component: () => import('@/views/marketplace/PlatformProductsView.vue')
+      },
+      {
+        path: 'market',
+        name: 'market-catalog',
+        component: () => import('@/views/marketplace/MarketCatalogView.vue')
+      },
+      {
+        path: 'partner',
+        name: 'provider-guide',
+        component: () => import('@/views/marketplace/ProviderGuideView.vue')
+      },
+      {
+        path: 'console',
+        component: () => import('@/layouts/BuyerConsole.vue'),
+        meta: { requiresAuth: true, buyerConsole: true },
+        children: [
+          {
+            path: '', name: 'buyer-overview', meta: { title: '概览' },
+            component: () => import('@/views/marketplace/BuyerOverview.vue')
+          },
+          {
+            path: 'location', name: 'console-location', component: MyLocationView,
+            props: route => ({ initialSession: typeof route.query.session === 'string' ? route.query.session : '' }),
+            meta: { title: 'GPS 定位' }
+          },
+          {
+            path: 'connections', name: 'console-connections', component: MyConnectionsView,
+            meta: { title: '我的连接', tenantBound: true }
+          },
+          {
+            path: '/market/orders', name: 'market-orders', meta: { title: '我的订单' },
+            component: () => import('@/views/marketplace/MarketOrdersView.vue')
+          },
+          {
+            path: '/market/services', name: 'market-services', meta: { title: '已开通服务' },
+            component: () => import('@/views/marketplace/BuyerServices.vue')
+          },
+          {
+            path: '/market/payments', name: 'market-payments', meta: { title: '支付记录' },
+            component: () => import('@/views/marketplace/BuyerPayments.vue')
+          }
+        ]
+      }
+    ]
   },
   {
     path: '/login',
@@ -247,6 +297,7 @@ const routes = [
         name: 'app-profile',
         component: ProfileView,
         meta: {
+          accountCenter: true,
           title: '我的资料',
           breadcrumbs: ['个人', '我的资料'],
           profileSection: 'profile',
@@ -258,7 +309,8 @@ const routes = [
         name: 'app-account-security',
         component: AccountSecurityView,
         meta: {
-          title: '账户安全',
+          accountCenter: true,
+          title: '账号安全',
           breadcrumbs: ['个人', '账户安全'],
           allowWithoutTenant: true
         }
@@ -278,6 +330,7 @@ const routes = [
         name: 'app-change-password',
         component: ChangePasswordView,
         meta: {
+          accountCenter: true,
           title: '修改密码',
           breadcrumbs: ['个人', '账户安全', '修改密码'],
           allowWithoutTenant: true
@@ -534,7 +587,13 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.path !== from.path && (to.matched[0]?.path === '/' || from.matched[0]?.path === '/')) {
+      return { top: 0 }
+    }
+  }
 })
 
 let restorePromise = null

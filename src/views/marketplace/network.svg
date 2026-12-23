@@ -1,0 +1,26 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 360" fill="none">
+<defs>
+ <linearGradient id="top" x2=".92" y2=".54"><stop stop-color="#fff"/><stop offset="1" stop-color="#bbdcff"/></linearGradient>
+ <linearGradient id="glass"><stop stop-color="#77b7ff"/><stop offset=".45" stop-color="#d1eeff"/><stop offset=".53" stop-color="#85bdff"/><stop offset="1" stop-color="#3983ff"/></linearGradient>
+ <linearGradient id="blue" x2=".9" y2=".34"><stop stop-color="#1558ef"/><stop offset=".5" stop-color="#53b4ff"/><stop offset=".53" stop-color="#236af9"/><stop offset="1" stop-color="#123de0"/></linearGradient>
+ <linearGradient id="face" x1=".1" y1="0" x2=".87" y2=".9"><stop stop-color="white"/><stop offset=".55" stop-color="#f1fcff"/><stop offset="1" stop-color="#98ceff"/></linearGradient>
+ <filter id="shade" x="-60%" y="-90%" width="240%" height="300%"><feGaussianBlur stdDeviation="15"/></filter>
+ <pattern width="100" height="48" id="mesh" patternUnits="userSpaceOnUse"><path d="M0 0L100 48M100 0L0 48" stroke="#87b1fc" opacity=".34" stroke-width=".85"/></pattern>
+ <radialGradient id="fade"><stop offset=".45" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+ <mask id="mask"><ellipse cx="357" cy="194" rx="348" ry="224" fill="url(#fade)"/></mask>
+ <g id="base"><path d="M-142 0v18q0 7 9 11l119 55q14 7 28 0l119-55q9-4 9-11V0Z" stroke="#f7fcff"/><path d="M-134-8L-13-64q13-6 26 0L134-8q17 8 0 16L13 64q-13 6-26 0L-134 8q-17-8 0-16Z" fill="url(#top)" stroke="white" stroke-width="2"/></g>
+ <path id="cloud" d="M-71 10a36 36 0 0 1 28-66C-27-117 60-106 61-43c43-1 51 58 12 72L-50 60C-85 69-105 28-71 10Z"/>
+ <g id="dot"><circle r="8" fill="#5095ff" opacity=".2"/><circle r="4.4" fill="#2264f6" stroke="white" stroke-width="1.6"/></g>
+</defs>
+<rect width="700" height="360" fill="url(#mesh)" mask="url(#mask)"/>
+<g stroke="#629dfb" stroke-width="1.5"><path d="M48 177l98-47 180 85L513 125h82l61-30M121 251l112 54 152-72 147 70 88-42M218 65l121 58 120-58"/><path d="M61 245l100-48h33l158-76 263 126" stroke-dasharray="4 6"/></g>
+<g fill="url(#glass)"><use href="#base" transform="translate(146 130) scale(.35)"/><use href="#base" transform="translate(536 287) scale(.35)"/><use href="#base" transform="translate(555 104) scale(.44)"/><use href="#base" transform="translate(118 238) scale(.43)"/></g>
+<g fill="#2460ed" font-family="Arial" font-size="26" font-weight="bold"><text transform="translate(93 240) skewY(-14)">API</text><text transform="translate(509 294) skewY(-12)">&lt; / &gt;</text></g>
+<g stroke="#2563ed" stroke-width="5" stroke-linecap="round" transform="translate(554 93)"><path d="M-24-6q24-21 48 0M-14 3q14-13 28 0M-4 12q4-4 8 0"/></g>
+<g transform="translate(344 210)"><ellipse cy="45" rx="140" ry="59" fill="#276af5" opacity=".48" filter="url(#shade)"/>
+<use href="#base" fill="url(#glass)" y="12"/><use href="#base" fill="url(#blue)" y="-11"/><use href="#base" fill="url(#glass)" y="-34"/>
+<ellipse cy="-33" rx="84" ry="25" fill="#3f88ff" filter="url(#shade)"/>
+<g transform="translate(0 -77) scale(1.1)"><use href="#cloud" fill="url(#blue)" x="-17" y="-6"/><use href="#cloud" fill="url(#glass)" x="-9" y="-3"/><use href="#cloud" fill="url(#face)" stroke="white" stroke-width="2"/>
+<g transform="translate(4 -11) skewY(-14)" stroke="#256bf8" stroke-width="5" stroke-linejoin="round"><path d="M-25-4 0-16 25-4 0 8Z" fill="#80c6ff"/><path d="M-25 7 0 19 25 7M-25 18 0 30 25 18"/></g></g></g>
+<use href="#dot" x="218" y="65"/><use href="#dot" x="458" y="65"/><use href="#dot" x="233" y="305"/><use href="#dot" x="621" y="261"/><use href="#dot" x="48" y="177"/><use href="#dot" x="655" y="95"/>
+</svg>

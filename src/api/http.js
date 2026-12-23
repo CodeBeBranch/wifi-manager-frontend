@@ -95,8 +95,9 @@ function requestPath(config) {
   return String(config?.url || '').split('?')[0]
 }
 
-function isPublicAuthRequest(config) {
+function isPublicRequest(config) {
   const path = requestPath(config)
+  if (path === '/entitlements/products' && config.method?.toLowerCase() === 'get') return true
   const publicAuthPaths = [
     '/auth/login',
     '/auth/register',
@@ -189,7 +190,7 @@ async function processResponseFailure(error) {
   const info = getApiErrorInfo(error)
   const authenticationFailure = info.type === 'authentication'
   const config = error.config || {}
-  const protectedRequest = !isPublicAuthRequest(config)
+  const protectedRequest = !isPublicRequest(config)
 
   if (authenticationFailure && protectedRequest && !config.wifiRetriedAfterRefresh) {
     const failedToken = String(config.headers?.Authorization || '')
@@ -234,7 +235,7 @@ http.interceptors.request.use(async (config) => {
   config.headers = config.headers || {}
   config.headers['X-Client-Instance-Id'] = getClientInstanceId()
 
-  if (isPublicAuthRequest(config)) {
+  if (isPublicRequest(config)) {
     delete config.headers.Authorization
     return config
   }

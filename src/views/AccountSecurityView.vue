@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { KeyRound, X } from 'lucide-vue-next'
-import StateBlock from '@/components/StateBlock.vue'
 import {
   getSocialIdentities,
   requestMyAccountPurge,
@@ -48,6 +47,8 @@ const boundProviders = computed(() => new Set(
 function isProviderBound(provider) {
   return boundProviders.value.has(provider)
 }
+
+const availableProviders = computed(() => oauthProviders.value.filter(provider => !isProviderBound(provider.code)))
 
 function providerLabel(provider) {
   return getOAuthProvider(provider)?.label || provider || '未知来源'
@@ -272,153 +273,43 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="workspace-view">
-    <header class="dashboard-header">
-      <div>
-        <p class="page-kicker">个人中心</p>
-        <h2>账户安全</h2>
+  <section class="account-stack">
+    <p v-if="message" :class="['alert', messageType]" aria-live="polite">{{ message }}</p>
+    <section class="account-block">
+      <header class="account-section-head"><h2>登录安全</h2></header>
+      <div class="account-row password-row">
+        <span>登录密码</span>
+        <RouterLink class="account-btn text" to="/app/account/change-password"><KeyRound :size="16" />修改密码</RouterLink>
       </div>
-
-      <button
-        type="button"
-        :disabled="busy"
-        @click="loadIdentities"
-      >
-        {{ loading ? '刷新中...' : '刷新' }}
-      </button>
-    </header>
-
-    <p
-      v-if="message"
-      :class="['alert', messageType]"
-      aria-live="polite"
-    >
-      {{ message }}
-    </p>
-
-    <section class="role-action-grid">
-      <article class="role-action-card glass-panel">
-        <span>密码凭证</span>
-        <strong>登录密码</strong>
-        <p>通过当前账号已绑定的手机号或邮箱验证身份并修改密码。</p>
-        <RouterLink class="danger-button password-management-link" to="/app/account/change-password"><KeyRound :size="16" />修改密码</RouterLink>
-      </article>
-      <article
-        v-for="provider in oauthProviders"
-        :key="provider.code"
-        class="role-action-card glass-panel"
-      >
-        <span>
-          {{ isProviderBound(provider.code) ? '已绑定' : '未绑定' }}
-        </span>
-        <strong class="oauth-provider-name"><img :src="provider.logo" alt="" aria-hidden="true" />{{ provider.label }}</strong>
-        <p>绑定后可以使用该社交身份登录当前账号。</p>
-
-        <button
-          type="button"
-          class="compact-button"
-          :disabled="
-            busy
-            || Boolean(loadError)
-            || isProviderBound(provider.code)
-            || !provider.configured
-          "
-          :title="provider.configured ? `绑定 ${provider.label}` : `${provider.label} 绑定暂不可用`"
-          @click="startBinding(provider)"
-        >
-          {{
-            isProviderBound(provider.code)
-              ? '已经绑定'
-              : bindLoadingProvider === provider.code
-                ? '跳转中...'
-                : provider.configured
-                  ? `绑定 ${provider.label}`
-                  : '当前未配置'
-          }}
-        </button>
-      </article>
     </section>
-
-    <section v-if="canRequestPurge" class="glass-panel account-danger-zone">
-      <div><p class="page-kicker">敏感操作</p><h3>彻底删除账号</h3><p>提交后需由超级管理员审批，申请期间账号仍可正常使用。</p></div>
-      <button class="danger-button" type="button" :disabled="busy" @click="requestAccountPurge">{{ purgeSubmitting ? '提交中...' : '申请删除' }}</button>
+    <section class="account-block">
+      <header class="account-section-head">
+        <h2>第三方账号</h2>
+        <button type="button" class="account-btn text" :disabled="busy" @click="loadIdentities">{{ loading ? '刷新中…' : '刷新' }}</button>
+      </header>
+      <p v-if="loadError" class="alert error" role="alert">{{ loadError }}</p>
+      <template v-else-if="!loading">
+        <div v-for="identity in identities" :key="identity.identityId" class="account-row bound-id">
+          <span>{{ providerLabel(identity.provider) }}</span>
+          <div>
+            <strong>{{ identityName(identity) }}</strong>
+            <p v-if="identity.email">{{ identity.email }}{{ identity.emailVerified ? '（已验证）' : '' }}</p>
+            <p>绑定时间 {{ formatTime(identity.bindTime) }} · 最近登录 {{ formatTime(identity.lastLoginTime) }}</p>
+          </div>
+          <button class="account-btn remove" type="button" :disabled="busy" @click="openUnbind(identity)">解绑</button>
+        </div>
+        <div v-for="provider in availableProviders" :key="provider.code" class="account-row">
+          <span class="provider-label"><img :src="provider.logo" alt="" />{{ provider.label }}</span>
+          <span>未绑定</span>
+          <button type="button" class="account-btn text" :disabled="busy || !provider.configured" @click="startBinding(provider)">
+            {{ bindLoadingProvider === provider.code ? '跳转中…' : provider.configured ? '绑定' : '暂未开放' }}
+          </button>
+        </div>
+      </template>
     </section>
-
-    <section class="table-panel glass-panel">
-      <div class="table-summary">
-        <strong>{{ identities.length }}</strong>
-        <span>个已绑定社交身份</span>
-      </div>
-
-      <table>
-        <thead>
-          <tr>
-            <th>登录方式</th>
-            <th>第三方账号</th>
-            <th>邮箱</th>
-            <th>绑定时间</th>
-            <th>最近登录</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr v-if="loading">
-            <td colspan="6">
-              <StateBlock
-                type="loading"
-                title="正在加载"
-                text="正在查询当前账号绑定的社交身份"
-              />
-            </td>
-          </tr>
-
-          <tr v-else-if="loadError">
-            <td colspan="6">
-              <StateBlock
-                type="error"
-                title="加载失败"
-                :text="loadError"
-              />
-            </td>
-          </tr>
-
-          <tr v-else-if="identities.length === 0">
-            <td colspan="6">
-              <StateBlock
-                title="暂无绑定"
-                text="当前账号还没有绑定社交身份"
-              />
-            </td>
-          </tr>
-
-          <template v-else>
-            <tr
-              v-for="identity in identities"
-              :key="identity.identityId"
-            >
-              <td>{{ providerLabel(identity.provider) }}</td>
-              <td>{{ identityName(identity) }}</td>
-              <td>
-                {{ identity.email || '-' }}
-                <span v-if="identity.emailVerified">（已验证）</span>
-              </td>
-              <td>{{ formatTime(identity.bindTime) }}</td>
-              <td>{{ formatTime(identity.lastLoginTime) }}</td>
-              <td class="action-cell">
-                <button
-                  type="button"
-                  class="danger-button compact-button"
-                  :disabled="busy"
-                  @click="openUnbind(identity)"
-                >
-                  解绑
-                </button>
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
+    <section v-if="canRequestPurge" class="account-block account-danger">
+      <div><h2>删除账号</h2><p>审批通过后，账号及相关数据将被永久删除。</p></div>
+      <button class="account-btn remove" type="button" :disabled="busy" @click="requestAccountPurge">{{ purgeSubmitting ? '提交中…' : '申请删除' }}</button>
     </section>
 
     <div
@@ -437,7 +328,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            class="icon-button"
+            class="account-btn text"
             title="关闭"
             aria-label="关闭"
             :disabled="unbinding"
@@ -468,7 +359,7 @@ onBeforeUnmount(() => {
         <div class="action-cell">
           <button
             type="button"
-            class="secondary-button"
+            class="account-btn"
             :disabled="unbinding"
             @click="closeUnbind"
           >
@@ -477,7 +368,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            class="danger-button"
+            class="account-btn remove"
             :disabled="unbinding"
             @click="confirmUnbind"
           >
@@ -488,3 +379,15 @@ onBeforeUnmount(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.password-row .account-btn { flex: none; }
+.provider-label { display: flex; gap: 9px; align-items: center; white-space: nowrap; }
+@media(max-width: 640px) {
+  .account-row .provider-label { flex-basis: 82px; gap: 6px; }
+}
+.provider-label img { width: 20px; height: 20px; }
+.bound-id p { color: var(--wm-muted); font-size: 13px; }
+.modal-panel { background: white; color: var(--dark); border-color: var(--edge); }
+.modal-panel p { color: var(--wm-text-soft); }
+</style>

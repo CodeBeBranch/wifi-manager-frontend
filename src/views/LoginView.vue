@@ -14,7 +14,7 @@ import {
 } from '@/utils/session'
 import { getHomePath } from '@/utils/access'
 import { getApiErrorMessage } from '@/utils/apiError'
-import { getSafeInternalRedirect } from '@/utils/navigation'
+import { authDestination, getSafeInternalRedirect } from '@/utils/navigation'
 import {
   TENANT_MEMBERSHIP_PENDING,
   clearPendingAccount,
@@ -435,9 +435,8 @@ onBeforeUnmount(() => {
 
     <main class="auth-layout">
       <section class="auth-intro">
-        <p class="eyebrow">Wifi Manager</p>
-        <h1>家庭 WiFi 管理</h1>
-        <p>设备接入、访问规则、告警和定位数据统一管理。</p>
+        <RouterLink class="eyebrow" to="/">← 返回首页</RouterLink>
+        <h1>多服务订购平台</h1>
       </section>
 
       <section class="auth-panel auth-panel--login">
@@ -572,8 +571,9 @@ onBeforeUnmount(() => {
 
         <p v-if="message" :class="['alert', messageType]">{{ message }}</p>
         <nav class="auth-utility-links" aria-label="账号帮助">
-          <router-link class="auth-footer-link" to="/forgot-password">忘记密码</router-link>
-          <router-link class="auth-footer-link" to="/register">没有账号？创建账号</router-link>
+          <RouterLink class="auth-footer-link" to="/">先逛逛</RouterLink>
+          <router-link class="auth-footer-link" :to="authDestination('forgot-password', route.query.redirect)">忘记密码</router-link>
+          <router-link class="auth-footer-link" :to="authDestination('register', route.query.redirect)">没有账号？创建账号</router-link>
         </nav>
       </section>  
     </main>

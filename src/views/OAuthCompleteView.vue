@@ -186,7 +186,7 @@ onMounted(handleCallback)
 
     <main class="auth-layout">
       <section class="auth-intro">
-        <p class="eyebrow">Wifi Manager</p>
+        <p class="eyebrow">多服务订购平台</p>
         <h1>账号授权</h1>
         <p>验证社交身份并完成登录或绑定流程。</p>
       </section>

@@ -1,10 +1,12 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { Building2, Check, ChevronDown, RotateCcw, ShieldCheck, X } from 'lucide-vue-next'
+import { Building2, Check, ChevronDown, RotateCcw, ShieldCheck, UserRound, X } from 'lucide-vue-next'
 import { getMyTenants, getPlatformTenants } from '@/api/tenants'
-import { ROLE_SUPER_ADMIN } from '@/utils/access'
+import { ROLE_SUPER_ADMIN, ROLE_USER } from '@/utils/access'
 import { getApiErrorMessage } from '@/utils/apiError'
 import {
+  isPersonalContext,
+  CONTEXT_TENANT,
   CONTEXT_PLATFORM,
   CONTEXT_PLATFORM_TENANT
 } from '@/utils/tenant'
@@ -15,7 +17,7 @@ const props = defineProps({
   busy: Boolean
 })
 
-const emit = defineEmits(['switch-tenant', 'enter-platform-tenant', 'return-platform'])
+const emit = defineEmits(['switch-tenant', 'enter-platform-tenant', 'return-platform', 'return-personal'])
 const root = ref(null)
 const trigger = ref(null)
 const open = ref(false)
@@ -28,14 +30,17 @@ const reason = ref('')
 const reasonError = ref('')
 let switcherVersion = 0
 
+const isPersonal = computed(() => isPersonalContext(props.context))
 const isSuperAdmin = computed(() => props.role === ROLE_SUPER_ADMIN)
 const isPlatform = computed(() => props.context?.contextType === CONTEXT_PLATFORM)
 const isManaged = computed(() => props.context?.contextType === CONTEXT_PLATFORM_TENANT)
 const contextLabel = computed(() => {
+  if (isPersonal.value) return '个人空间'
   if (isPlatform.value) return '系统管理'
   return props.context?.tenantName || props.context?.tenantCode || '组织工作区'
 })
 const contextMeta = computed(() => {
+  if (isPersonal.value) return '当前身份'
   if (isPlatform.value) return '管理所有组织'
 
   const mode = isManaged.value ? '临时管理' : '当前组织'
@@ -162,7 +167,8 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="tenant-switcher">
     <button ref="trigger" class="tenant-switcher__trigger" type="button" :disabled="busy" aria-haspopup="menu" :aria-expanded="open" @click="toggle">
-      <ShieldCheck v-if="isPlatform" :size="17" />
+      <UserRound v-if="isPersonal" :size="17" />
+      <ShieldCheck v-else-if="isPlatform" :size="17" />
       <Building2 v-else :size="17" />
       <span><small>{{ contextMeta }}</small><strong>{{ contextLabel }}</strong></span>
       <ChevronDown :size="15" />
@@ -172,10 +178,13 @@ onBeforeUnmount(() => {
       <header><strong>切换工作区</strong><button class="icon-button" type="button" title="关闭" aria-label="关闭" @click="open = false"><X :size="16" /></button></header>
       <p v-if="error" class="tenant-switcher__error">{{ error }}</p>
       <p v-else-if="loading" class="tenant-switcher__state">正在加载组织...</p>
-      <p v-else-if="loaded && !tenants.length" class="tenant-switcher__state">没有其他可用组织</p>
+      <p v-else-if="loaded && !tenants.length" class="tenant-switcher__state">{{ isPersonal ? '暂未加入任何组织' : '没有其他可用组织' }}</p>
       <button v-for="tenant in tenants" :key="tenant.tenantId" type="button" role="menuitem" :disabled="busy || isTenantUnavailable(tenant) || String(tenant.tenantId) === String(context?.tenantId)" @click="choose(tenant)">
         <Building2 :size="16" /><span><strong>{{ tenant.name || tenant.tenantName }}</strong><small>{{ tenant.tenantCode }}</small></span>
         <Check v-if="String(tenant.tenantId) === String(context?.tenantId)" :size="15" />
+      </button>
+      <button v-if="role === ROLE_USER && context?.contextType === CONTEXT_TENANT" class="tenant-switcher__return" type="button" role="menuitem" :disabled="busy" @click="open = false; emit('return-personal')">
+        <UserRound :size="16" /><span><strong>返回个人空间</strong><small>使用自己的账号和服务</small></span>
       </button>
       <button v-if="isManaged" class="tenant-switcher__return" type="button" role="menuitem" :disabled="busy" @click="open = false; emit('return-platform')">
         <RotateCcw :size="16" /><span><strong>返回系统管理</strong><small>退出当前组织的临时管理状态</small></span>

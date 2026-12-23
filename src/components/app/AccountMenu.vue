@@ -12,6 +12,7 @@ const props = defineProps({
   currentUserId: { type: String, default: '' },
   accounts: { type: Array, default: () => [] },
   busy: { type: Boolean, default: false },
+  accountOnly: Boolean,
   tenantContext: { type: Object, default: null }
 })
 
@@ -21,7 +22,7 @@ const root = ref(null)
 const trigger = ref(null)
 
 const otherAccounts = computed(() => props.accounts.filter((item) => String(item.userId) !== props.currentUserId))
-const accountNavigationItems = computed(() => getAccountNavigationItems(props.tenantContext))
+const accountNavigationItems = computed(() => getAccountNavigationItems(props.accountOnly ? null : props.tenantContext))
 const avatarUrl = computed(() => resolveAvatarUrl(props.avatar))
 const initial = computed(() => (props.displayName || props.username || 'U').slice(0, 1).toUpperCase())
 

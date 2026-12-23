@@ -1,7 +1,11 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import StarrySky from '@/components/StarrySky.vue'
+import AccountMenu from '@/components/app/AccountMenu.vue'
+import TenantSwitcher from '@/components/app/TenantSwitcher.vue'
+import { getAccountNavigationItems } from '@/config/navigation'
+import '@/views/account/center.css'
 import AppHeader from '@/components/app/AppHeader.vue'
 import AppSidebar from '@/components/app/AppSidebar.vue'
 import GlobalToast from '@/components/app/GlobalToast.vue'
@@ -17,6 +21,7 @@ import {
 } from '@/api/auth'
 import {
   enterPlatformTenantContext,
+  returnPersonalContext,
   returnPlatformContext,
   switchTenantContext
 } from '@/api/tenants'
@@ -52,9 +57,11 @@ import {
   onRefreshStepUpRequired
 } from '@/utils/sessionRefresh'
 
+const MarketLayout = defineAsyncComponent(() => import('@/layouts/MarketLayout.vue'))
 const router = useRouter()
 const route = useRoute()
 
+const accountPages = getAccountNavigationItems(null)
 const menuOpen = ref(false)
 const role = ref(normalizeRole(getStoredRole()))
 const displayName = ref(getStoredDisplayName())
@@ -102,28 +109,32 @@ const roleLabel = computed(() => {
   return '普通用户'
 })
 
+function applyProfile(profile) {
+  username.value = profile.username || getStoredUsername()
+  displayName.value = profile.nickname || username.value
+  avatar.value = profile.avatar || ''
+  syncSessionUser(profile)
+  currentContacts.value = [
+    profile.phone ? { type: 'phone', target: profile.phone } : null,
+    profile.email ? { type: 'email', target: profile.email } : null
+  ].filter(Boolean)
+  accounts.value = rememberAccount(profile)
+}
+
 async function loadCurrentAccount() {
   const version = ++accountLoadVersion
   const requestEpoch = getContextRequestSnapshot().epoch
   const userId = String(parseTokenPayload()?.sub || '')
   currentUserId.value = userId
   currentContacts.value = []
-  if (!userId) return
+  // 资料页自行加载并通过 profile-loaded 同步，避免首次进入发出两次请求。
+  if (!userId || route.name === 'app-profile') return
 
   try {
     const response = await getMyProfile(userId)
     if (version !== accountLoadVersion || !isContextEpochCurrent(requestEpoch)) return
     if (response.data?.code !== 200 || !response.data.data) return
-    const profile = response.data.data
-    username.value = profile.username || getStoredUsername()
-    displayName.value = profile.nickname || username.value
-    avatar.value = profile.avatar || ''
-    syncSessionUser(profile)
-    currentContacts.value = [
-      profile.phone ? { type: 'phone', target: profile.phone } : null,
-      profile.email ? { type: 'email', target: profile.email } : null
-    ].filter(Boolean)
-    accounts.value = rememberAccount(profile)
+    applyProfile(response.data.data)
   } catch {
     if (version !== accountLoadVersion || !isContextEpochCurrent(requestEpoch)) return
     accounts.value = rememberAccount({
@@ -227,7 +238,6 @@ async function logout() {
   logoutError.value = ''
 
   try {
-    await revokeActivePortalSession()
     await logoutAuthSession()
     disconnectAlertSocket()
     clearToasts()
@@ -376,8 +386,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="admin-starry app-shell">
-    <StarrySky />
+  <div :class="route.meta.accountCenter ? 'account-center' : 'admin-starry app-shell'">
+    <StarrySky v-if="!route.meta.accountCenter" />
     <GlobalToast :toasts="toasts" />
     <ActionConfirmDialog />
     <AccountSwitchDialog
@@ -397,7 +407,35 @@ onBeforeUnmount(() => {
       @submit="completeStepUp"
     />
 
-    <div class="app-shell-frame">
+    <MarketLayout v-if="route.meta.accountCenter">
+      <template #account>
+        <AccountMenu account-only :display-name="displayName" :username="username" :avatar="avatar"
+          :current-user-id="currentUserId" :role-label="roleLabel" :accounts="accounts" :busy="logoutPending"
+          @logout="logout" @switch-account="openAccountSwitch" @forget-account="removeRememberedAccount" />
+      </template>
+      <div class="account-frame">
+        <aside class="account-rail">
+          <strong>个人中心</strong>
+          <nav aria-label="个人中心">
+            <RouterLink v-for="item in accountPages" :key="item.to" :to="item.to"
+              :class="{ active: route.name === 'app-change-password' && item.to === '/app/account/security' }">
+              <component :is="item.icon" :size="17" />{{ item.label }}
+            </RouterLink>
+          </nav>
+        </aside>
+        <div class="account-content">
+          <header class="account-title">
+            <h1>{{ route.meta.title }}</h1>
+            <TenantSwitcher :role="role" :context="tenantContext" :busy="contextPending"
+              @switch-tenant="switchTenant" @enter-platform-tenant="enterPlatformTenant"
+              @return-personal="applyContextChange(returnPersonalContext)" @return-platform="returnPlatform" />
+          </header>
+          <p v-if="logoutError || contextError" role="alert" class="alert error">{{ logoutError || contextError }}</p>
+          <RouterView :key="sessionRevision" @profile-loaded="applyProfile" />
+        </div>
+      </div>
+    </MarketLayout>
+    <div v-else class="app-shell-frame">
       <AppSidebar
         :role="role"
         :context="tenantContext"
@@ -438,6 +476,7 @@ onBeforeUnmount(() => {
           @forget-account="removeRememberedAccount"
           @switch-tenant="switchTenant"
           @enter-platform-tenant="enterPlatformTenant"
+          @return-personal="applyContextChange(returnPersonalContext)"
           @return-platform="returnPlatform"
         />
 

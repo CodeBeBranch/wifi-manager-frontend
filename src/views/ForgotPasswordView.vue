@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { authDestination } from '@/utils/navigation'
 import StarrySky from '@/components/StarrySky.vue'
 import { resetPassword, sendVerifyCode } from '@/api/auth'
 import { getApiErrorMessage } from '@/utils/apiError'
@@ -14,6 +15,7 @@ import {
 import { getHomePath } from '@/utils/access'
 
 const router = useRouter()
+const route = useRoute()
 const form = reactive({
   target: localStorage.getItem('lastContactAccount') || '',
   code: '',
@@ -214,7 +216,7 @@ onBeforeUnmount(() => {
 
     <main class="auth-layout">
       <section class="auth-intro">
-        <p class="eyebrow">Wifi Manager</p>
+        <RouterLink class="eyebrow" to="/">← 多服务订购平台</RouterLink>
         <h1>找回账号访问权</h1>
         <p>通过已绑定的手机号或邮箱验证身份并设置新密码。</p>
       </section>
@@ -300,7 +302,7 @@ onBeforeUnmount(() => {
         </p>
 
         <p class="auth-switch">
-          <router-link class="auth-footer-link" to="/login">
+          <router-link class="auth-footer-link" :to="authDestination('login', route.query.redirect)">
             {{ resetSucceeded ? '返回登录' : '想起密码了？返回登录' }}
           </router-link>
         </p>

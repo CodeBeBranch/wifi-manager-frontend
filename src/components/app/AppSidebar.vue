@@ -1,8 +1,9 @@
 <script setup>
 import { computed } from 'vue'
-import { Router, X } from 'lucide-vue-next'
+import { Home, Layers, ReceiptText, X } from 'lucide-vue-next'
 import { getNavigationGroups } from '@/config/navigation'
 import { ROLE_USER } from '@/utils/access'
+import { isPersonalContext, isPlatformContext } from '@/utils/tenant'
 
 const props = defineProps({
   role: {
@@ -27,10 +28,10 @@ const groups = computed(() => getNavigationGroups(props.role, props.context))
 <template>
   <aside :class="['app-sidebar', { open }]">
     <header class="app-sidebar-brand">
-      <Router :size="24" aria-hidden="true" />
+      <Layers :size="24" aria-hidden="true" />
       <div>
-        <span>Wifi Manager</span>
-        <strong>网络控制台</strong>
+        <span>多服务订购平台</span>
+        <strong>{{ isPlatformContext(context) ? '平台管理' : isPersonalContext(context) ? '个人中心' : '租户工作台' }}</strong>
       </div>
 
       <button
@@ -57,6 +58,13 @@ const groups = computed(() => getNavigationGroups(props.role, props.context))
         >
           <component :is="item.icon" :size="18" aria-hidden="true" />
           <span>{{ item.label }}</span>
+        </RouterLink>
+      </section>
+      <section class="app-nav-group">
+        <h3>服务门户</h3>
+        <RouterLink to="/" @click="emit('close')"><Home :size="18" />服务首页</RouterLink>
+        <RouterLink v-if="isPersonalContext(context) || context?.contextType === 'TENANT'" to="/console" @click="emit('close')">
+          <ReceiptText :size="18" />服务控制台
         </RouterLink>
       </section>
     </nav>

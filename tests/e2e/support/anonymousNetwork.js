@@ -28,7 +28,7 @@ export async function installAnonymousReadOnlyGuard(page, { mockReads = false } 
       return
     }
 
-    if (mockReads && path === OAUTH_PROVIDERS_PATH) {
+    if (mockReads && (path === OAUTH_PROVIDERS_PATH || path === '/api/entitlements/products')) {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',

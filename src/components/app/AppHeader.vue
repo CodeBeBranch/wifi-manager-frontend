@@ -41,6 +41,7 @@ const emit = defineEmits([
   'retry-api',
   'switch-tenant',
   'enter-platform-tenant',
+  'return-personal',
   'return-platform'
 ])
 </script>
@@ -70,6 +71,7 @@ const emit = defineEmits([
         :busy="contextBusy"
         @switch-tenant="emit('switch-tenant', $event)"
         @enter-platform-tenant="emit('enter-platform-tenant', $event)"
+        @return-personal="emit('return-personal')"
         @return-platform="emit('return-platform')"
       />
       <ConnectionStatus

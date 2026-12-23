@@ -1,0 +1,143 @@
+﻿.buyer-console {
+  --wm-text: #122444;
+  --wm-text-soft: #344964;
+  --wm-muted: #586f8d;
+  --wm-border: #dce5f1;
+  --wm-bg-soft: #f5f8fc;
+  --wm-primary: #1658dc;
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr);
+  min-height: calc(100vh - 61px);
+}
+.console-sidebar { background: white; border-right: 1px solid var(--edge); padding: 28px 14px; }
+.console-sidebar > strong { font-size: 18px; display: block; margin: 0 14px 22px; }
+.console-sidebar nav { display: grid; gap: 4px; }
+.console-sidebar nav + nav { margin-top: 16px; padding-top: 16px; border-top: 1px solid #e8eef6; }
+.console-sidebar small { padding: 0 14px 8px; color: #5a6c84; font-size: 13px; }
+.buyer-console .console-sidebar a {
+  padding: 12px 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-radius: 5px;
+  white-space: nowrap;
+  color: #354865;
+}
+.buyer-console .console-sidebar a:hover, .buyer-console .console-sidebar a[aria-current] { color: var(--blue); background: #edf4ff; }
+.buyer-console .console-sidebar a[aria-current] { font-weight: 600; }
+.console-content { padding: 28px 32px 56px; min-width: 0; width: 100%; max-width: 1680px; margin-inline: auto; }
+.console-title, .service-toolbar, .service-instance, .service-instance strong, .service-toolbar button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.console-title { margin-bottom: 24px; }
+.console-title h1 { font-size: 24px; }
+.console-title .buyer-box { position: relative; }
+.console-title .buyer-options { position: absolute; top: 100%; right: 0; z-index: 1100; padding: 14px; background: white; width: min(290px, 86vw); border: 1px solid var(--edge); box-shadow: 0 8px 30px #152f531a; }
+.console-overview { display: grid; gap: 20px; }
+.console-panel, .summary-links { border: 1px solid var(--edge); border-radius: 7px; background: white; padding: 24px; }
+.console-panel h2, .console-content .gps-current h2 { font-size: 17px; }
+.summary-links, .feature-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.summary-links { padding: 0; overflow: hidden; }
+.summary-links a { display: grid; gap: 14px; padding: 24px 30px; position: relative; }
+.summary-links a + a { border-left: 1px solid #e8eef6; }
+.summary-links a:hover { background: #f6faff; }
+.summary-links span, .feature-links a { display: flex; align-items: center; gap: 10px; }
+.summary-links span { color: #435776; }
+.summary-links b { font-size: 32px; line-height: 1.25; color: var(--dark); }
+.summary-links a:hover b, .summary-links svg { color: var(--blue); }
+.summary-links .jump { position: absolute; right: 20px; bottom: 27px; color: #7d91ae; }
+.feature-links { margin-top: 20px; gap: 14px; }
+.buyer-console .feature-links a { padding: 18px; color: var(--dark); background: #f6f9fe; border-radius: 5px; font-size: 15px; }
+.feature-links svg { color: var(--blue); width: 22px; flex: none; }
+.feature-links a:hover { color: var(--blue); background: #edf4ff; }
+.feature-links small { margin-left: auto; color: #546c8a; }
+.console-empty { min-height: 240px; display: grid; place-content: center; justify-items: center; gap: 16px; color: #607593; }
+.service-toolbar button { background: white; border: 1px solid var(--edge); border-radius: 4px; padding: 8px 12px; color: var(--blue); }
+.service-instance { border-top: 1px solid #e8eef6; padding: 18px 0; }
+.service-instance:first-of-type { margin-top: 18px; }
+.service-instance small { display: block; color: #62748a; overflow-wrap: anywhere; margin-top: 4px; }
+.service-instance strong { justify-content: start; }
+.service-instance .success-text { color: #067866; }
+.service-instance .failed-text { color: #b23029; }
+@media(max-width: 1100px) {
+  .buyer-console { grid-template-columns: 182px minmax(0, 1fr); }
+  .console-content { padding: 24px 20px; }
+  .summary-links a { padding: 20px; }
+  .feature-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.buyer-console .console-toggle { display: none; }
+@media(max-width: 900px) {
+  .buyer-console { display: block; }
+  .console-sidebar { border: 0; border-bottom: 1px solid var(--edge); padding: 0 14px; }
+  .buyer-console .console-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 0; font-weight: 600; color: var(--dark); border: 0; background: white; }
+  .console-sidebar.expanded .console-toggle svg { transform: rotate(180deg); }
+  .console-sidebar > strong, .console-sidebar:not(.expanded) nav { display: none; }
+  .console-sidebar nav { grid-template-columns: repeat(2, minmax(0,1fr)); padding-bottom: 8px; }
+  .console-sidebar nav + nav { margin: 0; padding-top: 8px; }
+  .console-sidebar small { grid-column: 1 / -1; padding-block: 4px; }
+  .buyer-console .console-sidebar a { padding: 11px 6px; font-size: 14px; gap: 6px; }
+}
+@media(max-width: 640px) {
+  .console-content { padding: 20px 14px 40px; }
+  .console-title { margin-bottom: 18px; }
+  .console-title h1 { font-size: 20px; }
+  .console-title .buyer-line { font-size: 13px; gap: 5px; }
+  .console-title .buyer-line strong { max-width: 32vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .summary-links { grid-template-columns: 1fr 1fr; }
+  .summary-links a { padding: 18px; gap: 12px; }
+  .summary-links a:nth-child(3) { border-left: 0; }
+  .summary-links a:nth-child(n+3) { border-top: 1px solid #e8eef6; }
+  .summary-links b { font-size: 26px; }
+  .console-panel { padding: 16px; }
+  .console-overview { gap: 14px; }
+  .feature-links { gap: 10px; margin-top: 16px; }
+  .buyer-console .feature-links a { padding: 14px 10px; gap: 7px; font-size: 14px; }
+  .feature-links small { display: none; }
+  .service-instance > div { width: 100%; }
+}
+
+/* 复用原有连接、GPS 页面及地图，限定在服务控制台内使用门户配色。 */
+.buyer-console .workspace-view { min-width: 0; width: 100%; margin: 0; }
+.buyer-console .workspace-view .dashboard-header { min-height: 0; display: flex; align-items: flex-end; justify-content: flex-end; margin-bottom: 10px; }
+.buyer-console .workspace-view .dashboard-header button { width: auto; color: var(--blue); background: transparent; padding: 4px 0 4px 10px; }
+.buyer-console .workspace-view .dashboard-header > div, .buyer-console .connection-panel .page-kicker { display: none; }
+.buyer-console .workspace-view .glass-panel, .buyer-console .latest-location {
+  color: var(--dark);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  box-shadow: none;
+  background: white;
+  backdrop-filter: none;
+}
+.buyer-console .workspace-view :is(h2, h3, strong, th, td, .state-block, .table-summary) { color: var(--dark); }
+.buyer-console .workspace-view :is(span:not([class]), p:not([class]), .page-kicker, .state-block p, .latest-location p) { color: #536983; }
+.buyer-console .workspace-view :is(th, td, .table-summary) { background: white; border-color: var(--edge); }
+.buyer-console .workspace-view th { background: #f5f8fc; }
+.buyer-console .workspace-view button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--blue); border: 0; color: white; padding: 9px 14px; border-radius: 4px; box-shadow: none; }
+.buyer-console .workspace-view .danger-button { background: #fff3f1; color: #ba291f; }
+.buyer-console .workspace-view .alert.error { color: #a32923; background: #fff2ef; }
+.buyer-console .workspace-view select { width: 100%; border-color: var(--edge); background: white; color: var(--dark); }
+.buyer-console .gps-current { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 24px; margin-bottom: 20px; }
+.buyer-console .gps-current svg, .buyer-console .location-report-title { color: var(--blue); }
+.buyer-console .gps-current button { margin-left: auto; }
+.buyer-console .location-map-header h3 { font-size: 17px; }
+.buyer-console .location-map-body { grid-template-columns: minmax(0,1fr) minmax(180px, 23%); }
+.buyer-console .location-panel { margin-bottom: 16px; }
+.buyer-console .location-summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.buyer-console .role-action-card button { margin-top: 14px; }
+.buyer-console .workspace-view .map-provider-error { color: #394862; background: white; }
+.buyer-console .workspace-view .map-empty { color: #384f69; background: #eef4fa; }
+.buyer-console .workspace-view .table-scroll { overflow: auto; }
+@media(max-width: 1100px) {
+  .buyer-console :is(.location-report-panel, .location-map-body, .connections-grid) { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width: 620px) {
+  .buyer-console .location-summary-grid { grid-template-columns: minmax(0,1fr); }
+  .buyer-console .location-map-header { display: grid; gap: 6px; }
+  .buyer-console .gps-current { padding: 16px; gap: 10px; }
+  .buyer-console .gps-current button { padding-inline: 10px; }
+}

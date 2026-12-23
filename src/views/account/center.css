@@ -1,0 +1,106 @@
+﻿/* 仅用于个人中心，复用门户顶栏和原工作区账号组件。 */
+.account-center,
+.market-layout .account-menu,
+body:has(.account-center) > :is(.action-dialog-backdrop,.account-switch-backdrop,.tenant-reason-backdrop,.step-up-backdrop) {
+  --wm-bg: #f5f8fc;
+  --wm-bg-soft: #f5f8fc;
+  --wm-surface: white;
+  --wm-surface-raised: #fff;
+  --wm-surface-muted: #edf4ff;
+  --wm-border: #dae4f1;
+  --wm-border-strong: #becde1;
+  --wm-text: #122444;
+  --wm-text-soft: #354865;
+  --wm-muted: #586c85;
+  --wm-primary: #1658dc;
+  --wm-primary-strong: #0d47bd;
+  --wm-danger: #b32625;
+  --wm-success: #03775e;
+  --wm-shadow: 0 8px 32px #152f5314;
+  color-scheme: light;
+}
+.account-frame { display: grid; grid-template-columns: 214px minmax(0,1fr); min-height: calc(100dvh - 61px); }
+.account-rail { background: white; padding: 28px 14px; border-right: 1px solid var(--edge); }
+.account-rail > strong { display: block; margin: 0 14px 22px; font-size: 18px; }
+.account-rail nav { display: grid; gap: 4px; }
+.account-center .account-rail a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 5px; color: var(--wm-text-soft); }
+.account-center .account-rail a:is([aria-current],.active,:hover) { background: #edf4ff; color: var(--blue); font-weight: 600; }
+.account-content { width: 100%; max-width: 1680px; margin-inline: auto; min-width: 0; padding: 24px 32px 56px; }
+.account-title, .account-section-head, .account-row, .account-danger { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.account-title { margin-bottom: 20px; }
+.account-title h1 { font-size: 24px; }
+.account-center .tenant-switcher__menu { box-shadow: 0 10px 32px #152f531c; }
+.account-center .tenant-switcher__trigger { width: auto; min-width: 0; background: transparent; border: none; font-size: 14px; }
+.account-center .tenant-switcher__trigger small { display: none; }
+.account-center .tenant-switcher__trigger strong { font-weight: 500; }
+.account-center .tenant-switcher__trigger:hover { background: #eaf1fc; }
+.account-content .account-block { background: white; padding: 0 28px; border-radius: 7px; border: 1px solid var(--edge); min-width: 0; }
+.account-stack { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; }
+.account-section-head { min-height: 65px; border-bottom: 1px solid #e6edf6; }
+.account-content h2 { font-size: 17px; }
+.account-row { min-height: 70px; padding: 15px 0; overflow-wrap: anywhere; }
+.account-row + .account-row { border-top: 1px solid #edf1f7; }
+.account-row > :first-child { flex: 0 0 132px; color: var(--wm-muted); }
+.account-row > :nth-child(2) { flex: 1; min-width: 0; }
+.account-content .account-row > strong { font-weight: 500; color: var(--dark); }
+.account-content .account-btn, .account-content a.account-btn { display: inline-flex; justify-content: center; align-items: center; gap: 6px; border-radius: 4px; min-height: 36px; padding: 7px 16px; font-size: 14px; line-height: 1.4; background: white; color: var(--blue); border: 1px solid var(--edge); box-shadow: none; white-space: nowrap; }
+.account-content .account-btn.text { border-color: transparent; padding-inline: 6px; }
+.account-content .account-btn:hover:not(:disabled) { background: #edf4ff; color: #0e44b6; }
+.account-content .account-btn.primary { background: var(--blue); color: white; border-color: transparent; }
+.account-content .account-btn.primary:hover:not(:disabled) { background: #0e44b6; color: white; }
+.account-content .account-btn.remove { color: var(--wm-danger); border-color: #efc6c6; }
+.account-content .account-btn.remove:hover:not(:disabled) { color: #962525; background: #fff2ef; }
+.account-content .account-btn:disabled { color: #65758b; background: #f4f7fb; opacity: 1; cursor: not-allowed; }
+.account-content :is(input,select,textarea) { background: white; border: 1px solid #c9d5e7; border-radius: 4px; width: 100%; min-width: 0; min-height: 40px; padding: 9px 12px; color: var(--dark); box-shadow: none; font-size: 14px; }
+.account-content :is(input,select,textarea):focus { border-color: var(--blue); outline: 2px solid #caddff; outline-offset: 0; }
+.account-content .alert { margin: 0; padding: 12px 16px; border-radius: 5px; }
+.account-content .alert.error { background: #fff1ef; color: #ad2d27; border: 1px solid #f3d4cf; }
+.account-content .alert.success { background: #effaf6; color: #046b55; border: 1px solid #c6ebde; }
+.account-content .account-danger { padding-block: 24px; }
+.account-content .account-danger p { margin-top: 6px; color: var(--wm-muted); }
+@media(max-width: 1100px) {
+  .account-frame { grid-template-columns: 182px minmax(0,1fr); }
+  .account-content { padding: 20px; }
+}
+@media(max-width: 900px) {
+  .account-frame { display: block; }
+  .account-rail { border: none; padding: 0 14px; border-bottom: 1px solid var(--edge); }
+  .account-rail > strong { display: none; }
+  .account-rail nav { display: flex; gap: 22px; }
+  .account-center .account-rail a { border-radius: 0; border-bottom: 2px solid transparent; padding-inline: 4px; gap: 6px; }
+  .account-center .account-rail a:is([aria-current],.active,:hover) { background: white; border-bottom-color: var(--blue); }
+}
+@media(max-width: 640px) {
+  .account-center .tenant-switcher__trigger { display: flex; max-width: 50vw; width: auto; padding: 0; }
+  .account-center .tenant-switcher__trigger > span { display: grid; }
+  .account-center .tenant-switcher__trigger > svg:last-child { display: block; }
+  .account-center .tenant-switcher__menu { width: calc(100vw - 28px); }
+  .account-content { padding: 14px 14px 36px; }
+  .account-content .account-block { padding-inline: 16px; }
+  .account-title { margin-bottom: 12px; }
+  .account-title h1 { font-size: 20px; }
+  .account-stack { gap: 14px; }
+  .account-row { gap: 8px; min-height: 60px; }
+  .account-row > :first-child { flex-basis: 66px; }
+  .account-section-head { min-height: 56px; }
+  .account-content .account-btn { padding-inline: 10px; }
+  .account-danger { flex-direction: column; align-items: flex-start; }
+}
+/* 这些弹窗由 Teleport 挂在 body，只在个人中心打开时沿用浅色主题。 */
+body:has(.account-center) > :is(.action-dialog-backdrop,.account-switch-backdrop,.tenant-reason-backdrop,.step-up-backdrop) {
+  background: #11254466;
+  color: var(--wm-text);
+}
+body:has(.account-center) > :is(.action-dialog-backdrop,.account-switch-backdrop,.tenant-reason-backdrop,.step-up-backdrop) :is(input,textarea,select) {
+  background: #fff;
+  color: var(--wm-text);
+  border: 1px solid var(--wm-border-strong);
+  border-radius: 4px;
+}
+body:has(.account-center) .action-dialog :is(.action-dialog-message,label span) { color: var(--wm-text-soft); }
+body:has(.account-center) .action-dialog .action-dialog-title h3,
+.account-center .modal-header h3 { color: var(--wm-text); font-size: 18px; }
+body:has(.account-center) .action-dialog textarea { padding: 10px 12px; font-size: 14px; }
+body:has(.account-center) .action-dialog .action-dialog-title { color: var(--wm-danger); }
+body:has(.account-center) .action-dialog :is(.icon-button,.secondary-button) { color: var(--wm-text-soft); border: 1px solid var(--wm-border); background: white; box-shadow: none; }
+body:has(.account-center) .action-dialog .danger-button { background: var(--wm-danger); color: white; border: 0; box-shadow: none; }

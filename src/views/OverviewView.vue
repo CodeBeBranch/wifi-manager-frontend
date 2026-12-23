@@ -22,12 +22,6 @@ const partialNotice = ref('')
 
 const requestGate = useRequestGate()
 
-const userStats = computed(() => (
-  overview.value?.userStats
-  || dashboard.value?.userStats
-  || {}
-))
-
 const deviceStats = computed(() => (
   overview.value?.deviceStats
   || dashboard.value?.deviceStats
@@ -56,14 +50,6 @@ const onlineRate = computed(() => {
 })
 
 const metricItems = computed(() => [
-  {
-    label: '用户总数',
-    value: userStats.value.totalUsers ?? '-'
-  },
-  {
-    label: '启用用户',
-    value: userStats.value.enabledUsers ?? '-'
-  },
   {
     label: '设备总数',
     value: deviceStats.value.totalNodes ?? '-'
@@ -110,10 +96,6 @@ const serviceItems = computed(() => [
   {
     label: '服务入口',
     value: overview.value?.gatewayStatus || 'UNKNOWN'
-  },
-  {
-    label: '账号服务',
-    value: overview.value?.userServiceStatus || 'UNKNOWN'
   },
   {
     label: '设备服务',

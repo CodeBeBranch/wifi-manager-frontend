@@ -1,7 +1,16 @@
 import { onBeforeUnmount, ref } from 'vue'
 import { getAlertWebSocketUrl } from '@/config/runtime'
 import { isAdminRole } from '@/utils/access'
-import { getToken } from '@/utils/session'
+import { getStoredTenantContext, getToken } from '@/utils/session'
+
+// Match Monitor's handshake policy; a platform account must first enter a tenant.
+function canSubscribe(role) {
+  const context = getStoredTenantContext()
+  return isAdminRole(role) && Boolean(context?.tenantId) && (
+    context.contextType === 'PLATFORM_TENANT'
+    || (context.contextType === 'TENANT' && context.tenantRole === 'TENANT_ADMIN')
+  )
+}
 
 export function useAlertSocket() {
   const toasts = ref([])
@@ -57,7 +66,7 @@ export function useAlertSocket() {
   }
 
   function scheduleReconnect() {
-    if (!isAdminRole(desiredRole) || !getToken() || reconnectTimer) return
+    if (!canSubscribe(desiredRole) || !getToken() || reconnectTimer) return
 
     if (!navigator.onLine) {
       connectionState.value = 'disconnected'
@@ -74,7 +83,7 @@ export function useAlertSocket() {
   }
 
   function openSocket() {
-    if (!isAdminRole(desiredRole) || !getToken() || typeof WebSocket === 'undefined') return
+    if (!canSubscribe(desiredRole) || !getToken() || typeof WebSocket === 'undefined') return
     if (socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(socket.readyState)) return
 
     closeSocket()
@@ -120,7 +129,7 @@ export function useAlertSocket() {
 
   function connect(role) {
     desiredRole = role
-    if (!isAdminRole(role)) {
+    if (!canSubscribe(role)) {
       disconnect()
       return
     }
@@ -129,7 +138,7 @@ export function useAlertSocket() {
   }
 
   function retry() {
-    if (!isAdminRole(desiredRole)) return
+    if (!canSubscribe(desiredRole)) return
     clearReconnect()
     closeSocket()
     reconnectAttempt.value = 0
@@ -145,11 +154,11 @@ export function useAlertSocket() {
   }
 
   function handleOnline() {
-    if (isAdminRole(desiredRole)) retry()
+    if (canSubscribe(desiredRole)) retry()
   }
 
   function handleOffline() {
-    if (!isAdminRole(desiredRole)) return
+    if (!canSubscribe(desiredRole)) return
     clearReconnect()
     closeSocket()
     connectionState.value = 'disconnected'
@@ -158,7 +167,7 @@ export function useAlertSocket() {
   function handleVisibilityChange() {
     if (
       document.visibilityState === 'visible'
-      && isAdminRole(desiredRole)
+      && canSubscribe(desiredRole)
       && connectionState.value !== 'connected'
       && connectionState.value !== 'connecting'
     ) {

@@ -1,8 +1,13 @@
 import { ROLE_ADMIN, ROLE_SUPER_ADMIN, normalizeRole } from '@/utils/access'
 
+export const CONTEXT_PERSONAL = 'PERSONAL'
 export const CONTEXT_TENANT = 'TENANT'
 export const CONTEXT_PLATFORM = 'PLATFORM'
 export const CONTEXT_PLATFORM_TENANT = 'PLATFORM_TENANT'
+
+export function isPersonalContext(context) {
+  return context?.contextType === CONTEXT_PERSONAL
+}
 
 export function isTenantWorkspaceContext(context) {
   return [CONTEXT_TENANT, CONTEXT_PLATFORM_TENANT].includes(context?.contextType)

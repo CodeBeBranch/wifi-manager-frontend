@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { LocateFixed, RefreshCw, ShieldCheck, X } from 'lucide-vue-next'
 import LocationMap from '@/components/LocationMap.vue'
 import StateBlock from '@/components/StateBlock.vue'
@@ -13,8 +13,13 @@ import {
   revokeLocationConsent
 } from '@/api/location'
 import { getMySessions } from '@/api/sessions'
+import { getStoredTenantContext, getContextRequestSnapshot, isContextEpochCurrent } from '@/utils/session'
+import { isTenantWorkspaceContext } from '@/utils/tenant'
 import { getApiErrorMessage } from '@/utils/apiError'
 
+// 个人空间只有主动发起的单次定位，不访问组织会话、授权或轨迹接口。
+const localOnly = !isTenantWorkspaceContext(getStoredTenantContext())
+let disposed = false
 const locations = ref([])
 const mapLocations = ref([])
 const locationLoading = ref(false)
@@ -36,7 +41,11 @@ const consentAction = ref('')
 const sessions = ref([])
 const sessionsLoading = ref(false)
 const sessionsError = ref('')
-const selectedSessionId = ref('')
+const props = defineProps({ initialSession: { type: String, default: '' } })
+const selectedSessionId = ref(props.initialSession)
+watch(() => props.initialSession, id => {
+  selectedSessionId.value = sessions.value.some(item => String(item.sessionId) === id) ? id : ''
+})
 
 const browserPermission = ref('unknown')
 const locating = ref(false)
@@ -73,11 +82,13 @@ const positioningStatus = computed(() => {
   if (!secureContext.value) return '当前页面不是 HTTPS，手机浏览器会禁止读取 GPS'
   if (!('geolocation' in navigator)) return '当前浏览器不支持定位'
   if (browserPermission.value === 'denied') return '浏览器定位权限已被拒绝'
+  if (localOnly) return ''
   if (!consentEnabled.value) return '需要先开启位置共享授权'
   if (sessionsLoading.value) return '正在读取可用连接'
   if (sessionsError.value) return sessionsError.value
   if (!sessions.value.length) return '当前没有可用于定位的在线连接'
-  return '可以获取手机当前位置并上报'
+  if (!selectedSession.value) return '请选择在线连接'
+  return '定位就绪'
 })
 
 function formatTime(value) {
@@ -135,11 +146,10 @@ async function loadSessions() {
       status: 1
     }), '在线连接加载失败') || {}
 
-    sessions.value = Array.isArray(data.records) ? data.records : []
-    if (!sessions.value.some((item) => (
-      String(item.sessionId) === String(selectedSessionId.value)
-    ))) {
-      selectedSessionId.value = sessions.value[0]?.sessionId || ''
+    sessions.value = Array.isArray(data.records) ? data.records.filter(item => Number(item.status) === 1) : []
+    // 只接受本人当前的在线连接，失效时不替用户换到另一台设备。
+    if (!sessions.value.some(item => String(item.sessionId) === String(selectedSessionId.value))) {
+      selectedSessionId.value = ''
     }
   } catch (error) {
     sessions.value = []
@@ -237,18 +247,21 @@ async function locateAndReport() {
     showMessage('当前浏览器不支持 GPS 定位')
     return
   }
-  if (!consentEnabled.value) {
+  if (!localOnly && !consentEnabled.value) {
     showMessage('请先开启位置共享授权，再上报当前位置')
     return
   }
-  if (!selectedSession.value) {
+  if (!localOnly && !selectedSession.value) {
     showMessage('当前没有可用的在线连接。请先连接设备提供的网络，然后重新检查。')
     return
   }
 
+  const { epoch } = getContextRequestSnapshot()
+  const sessionId = selectedSession.value?.sessionId
   locating.value = true
   try {
     const position = await getBrowserPosition()
+    if (disposed || !isContextEpochCurrent(epoch)) return
     const fix = {
       latitude: Number(position.coords.latitude),
       longitude: Number(position.coords.longitude),
@@ -256,9 +269,13 @@ async function locateAndReport() {
       capturedAt: new Date(position.timestamp || Date.now()).toISOString()
     }
     lastFix.value = fix
+    if (localOnly) {
+      mapLocations.value = [{ ...fix, reportTime: new Date(fix.capturedAt).toLocaleString('zh-CN'), source: '本机' }]
+      return
+    }
 
     if (!Number.isFinite(fix.accuracy) || fix.accuracy < 0 || fix.accuracy > 1000) {
-      showMessage(`当前定位精度为 ${Math.round(fix.accuracy || 0)} 米，超过后端允许的 1000 米，请稍后重试`)
+      showMessage(`定位精度不足（${Math.round(fix.accuracy || 0)} 米）`)
       return
     }
 
@@ -266,12 +283,13 @@ async function locateAndReport() {
     const source = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
       ? 'mobile'
       : 'browser'
-    const response = await reportMyLocation(selectedSession.value.sessionId, {
+    const response = await reportMyLocation(sessionId, {
       latitude: fix.latitude,
       longitude: fix.longitude,
       accuracy: fix.accuracy,
       source
     })
+    if (disposed || !isContextEpochCurrent(epoch)) return
     unwrap(response, '位置上报失败')
     showMessage(response.data?.message || '当前位置已上报', 'success')
     current.value = 1
@@ -329,6 +347,7 @@ async function readBrowserPermission() {
   if (!navigator.permissions?.query) return
   try {
     permissionStatus = await navigator.permissions.query({ name: 'geolocation' })
+    if (disposed) return
     browserPermission.value = permissionStatus.state
     permissionStatus.onchange = () => {
       browserPermission.value = permissionStatus.state
@@ -340,16 +359,31 @@ async function readBrowserPermission() {
 
 onMounted(() => {
   readBrowserPermission()
-  refreshPage()
+  if (!localOnly) refreshPage()
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   if (permissionStatus) permissionStatus.onchange = null
 })
 </script>
 
 <template>
   <section class="workspace-view location-workspace">
+    <template v-if="localOnly">
+      <section class="gps-current glass-panel">
+        <LocateFixed :size="30" />
+        <div><h2>当前位置</h2><p v-if="positioningStatus">{{ positioningStatus }}</p>
+          <p v-else-if="lastFix">精度 {{ Math.round(lastFix.accuracy) }} 米</p>
+        </div>
+        <button type="button" :disabled="busy || !browserLocationAvailable" @click="locateAndReport">
+          {{ locating ? '定位中…' : lastFix ? '重新定位' : '获取当前位置' }}
+        </button>
+      </section>
+      <p v-if="message" class="alert error" role="alert">{{ message }}</p>
+      <LocationMap v-if="lastFix" :locations="mapLocations" title="本次定位" />
+    </template>
+    <template v-else>
     <header class="dashboard-header">
       <div>
         <p class="page-kicker">个人定位</p>
@@ -387,11 +421,9 @@ onBeforeUnmount(() => {
       <div class="location-report-copy">
         <div class="location-report-title">
           <LocateFixed :size="22" />
-          <div><span>手机 GPS</span><strong>获取并上报当前位置</strong></div>
+          <div><span>手机 GPS</span><strong>位置上报</strong></div>
         </div>
         <p>{{ positioningStatus }}</p>
-        <p v-if="!secureContext" class="location-diagnostic">正式使用必须通过 HTTPS 打开本站；局域网 IP 的 HTTP 页面无法调用手机定位。</p>
-        <p v-else-if="browserPermission === 'denied'" class="location-diagnostic">请打开浏览器的站点权限，将“位置信息”改为允许。</p>
         <p v-if="lastFix" class="location-last-fix">本次 GPS：{{ lastFix.latitude.toFixed(6) }}, {{ lastFix.longitude.toFixed(6) }} · 精度 {{ Math.round(lastFix.accuracy) }} 米</p>
       </div>
 
@@ -414,16 +446,16 @@ onBeforeUnmount(() => {
 
     <p v-if="locationError" class="alert error">{{ locationError }}</p>
 
-    <LocationMap class="location-panel" :locations="mapLocations" title="我的真实 GPS 轨迹" />
+    <LocationMap v-if="mapLocations.length" class="location-panel" :locations="mapLocations" title="定位轨迹" />
 
-    <section class="table-panel glass-panel">
+    <section v-if="total || locationLoading" class="table-panel glass-panel">
       <div class="table-summary"><strong>{{ total }}</strong><span>条我的定位记录</span></div>
       <div class="table-scroll">
         <table>
           <thead><tr><th>连接编号</th><th>MAC</th><th>设备</th><th>纬度</th><th>经度</th><th>精度</th><th>来源</th><th>上报时间</th></tr></thead>
           <tbody>
             <tr v-if="locationLoading"><td colspan="8"><StateBlock type="loading" title="正在加载" text="正在同步你的定位记录" /></td></tr>
-            <tr v-else-if="locations.length === 0"><td colspan="8"><StateBlock title="暂无定位" text="选择在线连接并点击“定位并上报”后会生成记录" /></td></tr>
+            <tr v-else-if="locations.length === 0"><td colspan="8"><StateBlock title="暂无定位" /></td></tr>
             <template v-else>
               <tr v-for="item in locations" :key="item.id">
                 <td>{{ item.sessionId || '-' }}</td><td>{{ item.mac || '-' }}</td><td>{{ item.nodeId || '-' }}</td>
@@ -451,5 +483,6 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </div>
+    </template>
   </section>
 </template>

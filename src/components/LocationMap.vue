@@ -213,7 +213,7 @@ async function renderAmapLocations() {
 
     map.add(amapOverlays)
     if (renderPoints.length === 1) {
-      map.setZoomAndCenter(16, renderPoints[0].position)
+      map.setZoomAndCenter(16, renderPoints[0].position, true)
     } else {
       map.setFitView(amapOverlays, false, [32, 32, 32, 32], 17)
     }
@@ -246,7 +246,7 @@ function initLeafletMap() {
         providerError.value = ''
       })
       .on('tileerror', () => {
-        providerError.value = '地图底图加载失败，定位坐标仍已保留。请检查外网连接或地图服务配置。'
+        providerError.value = '底图加载失败'
       })
       .addTo(map)
   }
@@ -278,6 +278,7 @@ onMounted(async () => {
     initLeafletMap()
   }
 
+  if (destroyed || !mapElement.value) return
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
       if (amapApi) map?.resize?.()
@@ -319,33 +320,23 @@ onBeforeUnmount(() => {
       <div class="map-canvas map-canvas--leaflet">
         <div ref="mapElement" class="leaflet-map" aria-label="GPS 定位地图"></div>
         <p v-if="!MAP_PROVIDER_CONFIGURED" class="map-provider-error map-provider-error--unconfigured">
-          地图底图服务未配置，定位坐标、轨迹和精度范围仍可查看。
+          底图暂不可用
         </p>
         <p v-else-if="providerError" class="map-provider-error">{{ providerError }}</p>
         <div v-if="!validLocations.length" class="map-empty map-empty--overlay">
-          完成一次手机定位上报后，当前位置和历史轨迹会显示在这里
+          暂无轨迹
         </div>
       </div>
 
       <aside class="map-details">
         <article v-if="latest" class="latest-location">
           <span>最新定位</span>
-          <strong>{{ latest.mac || '-' }}</strong>
+          <strong v-if="latest.mac">{{ latest.mac }}</strong>
           <p>{{ formatTime(latest.reportTime) }}</p>
           <p>精度 {{ latest.accuracy || '-' }} 米 · {{ latest.source || '-' }}</p>
-          <p>连接 {{ latest.sessionId || '-' }} · 设备 {{ latest.nodeId || '-' }}</p>
+          <p v-if="latest.sessionId">连接 {{ latest.sessionId || '-' }} · 设备 {{ latest.nodeId || '-' }}</p>
         </article>
-        <article v-else class="latest-location">
-          <span>最新定位</span>
-          <strong>尚未上报</strong>
-          <p>地图只负责展示位置。实际位置由手机获取，并通过当前在线连接上传。</p>
-        </article>
-
-        <article class="bounds-card">
-          <span>地图服务</span>
-          <p>支持平移、缩放、精度范围和历史轨迹。</p>
-          <p>正式部署可通过环境变量切换已授权的地图提供方。</p>
-        </article>
+        <article v-else class="latest-location"><span>最新定位</span><strong>暂无记录</strong></article>
       </aside>
     </div>
   </section>
